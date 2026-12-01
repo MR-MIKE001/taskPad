@@ -1,5 +1,6 @@
 import { isValidISODate } from '../lib/dates';
 import { sanitizeJobs } from '../lib/jobs';
+import { sanitizeSheets } from '../lib/sheets';
 import { isRecurrenceRule } from '../lib/recurrence';
 import { cleanTitle, normalizeTags } from '../lib/text';
 import { createInitialData } from './reducer';
@@ -97,7 +98,8 @@ export function sanitize(raw: unknown, now = Date.now()): AppData {
     tasks.push(task);
   });
   // Data saved before job tracking existed has no `jobs`; that simply means none yet.
-  return { version: CURRENT_VERSION, tasks, lists, jobs: sanitizeJobs(raw.jobs, now) };
+  // Likewise for imported Employment sheets.
+  return { version: CURRENT_VERSION, tasks, lists, jobs: sanitizeJobs(raw.jobs, now), sheets: sanitizeSheets(raw.sheets, now) };
 }
 
 export type LoadStatus =

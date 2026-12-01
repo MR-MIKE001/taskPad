@@ -69,6 +69,22 @@ export interface JobApplication {
   updatedAt: number;
 }
 
+/**
+ * A spreadsheet imported under Employment. It is kept exactly as imported: its own column names, in its own order,
+ * every value a string. Nothing is added or renamed, so it exports back in the same shape.
+ */
+export interface EmploymentSheet {
+  id: string;
+  name: string;
+  /** Name of the file it came from, e.g. `jobs.xlsx`. */
+  source: string;
+  columns: string[];
+  /** One array per row, always `columns.length` long. */
+  rows: string[][];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export const INBOX_ID = 'inbox';
 
 export const CURRENT_VERSION = 1;
@@ -79,6 +95,7 @@ export interface AppData {
   tasks: Task[];
   lists: TaskList[];
   jobs: JobApplication[];
+  sheets: EmploymentSheet[];
 }
 
 export const LIMITS = {
@@ -94,6 +111,13 @@ export const LIMITS = {
   jobField: 200,
   url: 2000,
   jobHistory: 50,
+  sheets: 50,
+  sheetName: 120,
+  sheetColumns: 200,
+  sheetRows: 5000,
+  sheetCell: 10_000,
+  /** Largest spreadsheet file accepted for import, in bytes. localStorage only holds about 5 MB in total. */
+  sheetFileBytes: 4 * 1024 * 1024,
 } as const;
 
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -115,6 +139,7 @@ export type View =
   | { kind: 'completed' }
   | { kind: 'list'; id: string }
   | { kind: 'tag'; tag: string }
-  | { kind: 'jobs' };
+  | { kind: 'jobs' }
+  | { kind: 'sheet'; id: string };
 
 export const PRIORITY_LABELS: Record<Priority, string> = { 0: 'None', 1: 'Low', 2: 'Medium', 3: 'High' };

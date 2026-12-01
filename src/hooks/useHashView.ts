@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { INBOX_ID, type View } from '../store/types';
 
-/** `#/today`, `#/jobs`, `#/list/<id>`, `#/tag/<name>`. Hash routing needs no server config, so it works on any static host. */
+/** `#/today`, `#/jobs`, `#/list/<id>`, `#/tag/<name>`, `#/sheet/<id>`. Hash routing needs no server config, so it works on any static host. */
 export function parseHash(hash: string): View {
   const [, kind, ...rest] = hash.replace(/^#/, '').split('/');
   const param = decodeURIComponent(rest.join('/'));
@@ -17,6 +17,8 @@ export function parseHash(hash: string): View {
       return param ? { kind: 'list', id: param } : { kind: 'inbox' };
     case 'tag':
       return param ? { kind: 'tag', tag: param } : { kind: 'all' };
+    case 'sheet':
+      return param ? { kind: 'sheet', id: param } : { kind: 'jobs' };
     default:
       return { kind: 'today' };
   }
@@ -28,6 +30,8 @@ export function viewToHash(view: View): string {
       return view.id === INBOX_ID ? '#/inbox' : `#/list/${encodeURIComponent(view.id)}`;
     case 'tag':
       return `#/tag/${encodeURIComponent(view.tag)}`;
+    case 'sheet':
+      return `#/sheet/${encodeURIComponent(view.id)}`;
     default:
       return `#/${view.kind}`;
   }

@@ -3,7 +3,7 @@ import { LIST_DOT } from '../lib/colors';
 import type { Counts } from '../lib/selectors';
 import { cx } from '../lib/text';
 import { viewKey } from '../hooks/useHashView';
-import { INBOX_ID, type TaskList, type ThemePref, type View } from '../store/types';
+import { INBOX_ID, type EmploymentSheet, type TaskList, type ThemePref, type View } from '../store/types';
 import { AuthorCredit } from './AuthorCredit';
 import { Icon, type IconName } from './Icon';
 
@@ -12,6 +12,7 @@ interface SidebarProps {
   counts: Counts;
   jobs: { active: number; followUpsDue: number };
   lists: TaskList[];
+  sheets: EmploymentSheet[];
   theme: ThemePref;
   open: boolean;
   onNavigate: (view: View) => void;
@@ -22,6 +23,7 @@ interface SidebarProps {
   onExportJSON: () => void;
   onExportCSV: () => void;
   onImport: () => void;
+  onImportSheet: () => void;
   onShortcuts: () => void;
 }
 
@@ -107,7 +109,21 @@ export function Sidebar(props: SidebarProps) {
           </div>
 
           <div>
-            <h2 className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Career</h2>
+            <div className="mb-1 flex items-center justify-between px-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Employment</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  props.onImportSheet();
+                  onClose();
+                }}
+                aria-label="Import spreadsheet"
+                title="Import spreadsheet (.csv, .xlsx)"
+                className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <Icon name="upload" className="size-3.5" />
+              </button>
+            </div>
             {/* A due follow-up turns the count red and shows how many need chasing; otherwise it counts active applications. */}
             <NavButton
               active={isActive({ kind: 'jobs' })}
@@ -118,6 +134,18 @@ export function Sidebar(props: SidebarProps) {
             >
               Job applications
             </NavButton>
+            {/* Imported spreadsheets, each its own group, counted by rows. */}
+            {props.sheets.length > 0 && (
+              <ul className="mt-0.5 space-y-0.5">
+                {props.sheets.map((sheet) => (
+                  <li key={sheet.id}>
+                    <NavButton active={isActive({ kind: 'sheet', id: sheet.id })} onClick={() => go({ kind: 'sheet', id: sheet.id })} icon={<Icon name="table" />} count={sheet.rows.length}>
+                      {sheet.name}
+                    </NavButton>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div>

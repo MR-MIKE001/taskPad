@@ -77,5 +77,7 @@ export function mergeData(current: AppData, incoming: AppData): AppData {
   for (const task of incoming.tasks) byId.set(task.id, task);
   const jobsById = new Map(current.jobs.map((j) => [j.id, j]));
   for (const job of incoming.jobs) jobsById.set(job.id, job);
-  return { version: current.version, lists, tasks: [...byId.values()], jobs: [...jobsById.values()] };
+  const sheetsById = new Map(current.sheets.map((s) => [s.id, s]));
+  for (const sheet of incoming.sheets) sheetsById.set(sheet.id, sheet);
+  return { version: current.version, lists, tasks: [...byId.values()], jobs: [...jobsById.values()], sheets: [...sheetsById.values()] };
 }

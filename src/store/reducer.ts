@@ -1,6 +1,7 @@
 import { applyJobPatch, type NewJobInput } from '../lib/jobs';
 import { nextDueAfterCompletion } from '../lib/recurrence';
-import type { AppData, JobApplication, Task, TaskList } from './types';
+import { addRow, deleteRow, setCell } from '../lib/sheets';
+import type { AppData, EmploymentSheet, JobApplication, Task, TaskList } from './types';
 import { INBOX_ID } from './types';
 
 /*
@@ -21,10 +22,16 @@ export type Action =
   | { type: 'job/add'; job: JobApplication }
   | { type: 'job/update'; id: string; patch: Partial<NewJobInput>; now: number; today: string }
   | { type: 'job/delete'; id: string }
+  | { type: 'sheet/add'; sheets: EmploymentSheet[] }
+  | { type: 'sheet/rename'; id: string; name: string; now: number }
+  | { type: 'sheet/setCell'; id: string; row: number; col: number; value: string; now: number }
+  | { type: 'sheet/addRow'; id: string; now: number }
+  | { type: 'sheet/deleteRow'; id: string; row: number; now: number }
+  | { type: 'sheet/delete'; id: string }
   | { type: 'data/replace'; data: AppData };
 
 export function createInitialData(): AppData {
-  return { version: 1, tasks: [], lists: [{ id: INBOX_ID, name: 'Inbox', color: 'slate' }], jobs: [] };
+  return { version: 1, tasks: [], lists: [{ id: INBOX_ID, name: 'Inbox', color: 'slate' }], jobs: [], sheets: [] };
 }
 
 export function reducer(state: AppData, action: Action): AppData {
@@ -131,7 +138,40 @@ export function reducer(state: AppData, action: Action): AppData {
     case 'job/delete':
       return state.jobs.some((j) => j.id === action.id) ? { ...state, jobs: state.jobs.filter((j) => j.id !== action.id) } : state;
 
+    case 'sheet/add':
+      return action.sheets.length === 0 ? state : { ...state, sheets: [...state.sheets, ...action.sheets] };
+
+    case 'sheet/rename': {
+      const name = action.name.replace(/\s+/g, ' ').trim();
+      if (!name) return state;
+      return updateSheet(state, action.id, (s) => (s.name === name ? s : { ...s, name, updatedAt: action.now }));
+    }
+
+    case 'sheet/setCell':
+      return updateSheet(state, action.id, (s) => setCell(s, action.row, action.col, action.value, action.now));
+
+    case 'sheet/addRow':
+      return updateSheet(state, action.id, (s) => addRow(s, action.now));
+
+    case 'sheet/deleteRow':
+      return updateSheet(state, action.id, (s) => deleteRow(s, action.row, action.now));
+
+    case 'sheet/delete':
+      return state.sheets.some((s) => s.id === action.id) ? { ...state, sheets: state.sheets.filter((s) => s.id !== action.id) } : state;
+
     case 'data/replace':
       return action.data;
   }
+}
+
+/** Applies `fn` to one sheet; returns the same state object when nothing changed, so no-op edits add no undo step. */
+function updateSheet(state: AppData, id: string, fn: (sheet: EmploymentSheet) => EmploymentSheet): AppData {
+  const index = state.sheets.findIndex((s) => s.id === id);
+  const sheet = state.sheets[index];
+  if (!sheet) return state;
+  const next = fn(sheet);
+  if (next === sheet) return state;
+  const sheets = state.sheets.slice();
+  sheets[index] = next;
+  return { ...state, sheets };
 }

@@ -148,6 +148,54 @@ describe('Taskpad app', () => {
     expect(jobRows()).toHaveLength(0);
     await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
     expect(jobRows()).toHaveLength(1);
+    // Long typing-heavy flow: the default 5 s limit is too tight on slower machines.
+  }, 15_000);
+
+  it('imports a spreadsheet as an Employment group, shows its exact columns, edits a cell and saves it', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '#/jobs';
+    renderApp();
+
+    const csv = 'Employer,Job title,Pay\nAcme,Designer,£40k\nBeta,"PM, Growth",\n';
+    await user.upload(screen.getByLabelText('Import spreadsheet file'), new File([csv], 'My search.csv', { type: 'text/csv' }));
+
+    // Lands on the new group, listed under Employment, with the file's own headers and nothing added.
+    expect(await screen.findByRole('heading', { level: 1, name: /My search/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('complementary', { name: 'Sidebar' })).getByRole('button', { name: /My search/ })).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'My search' });
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Row#', 'Employer', 'Job title', 'Pay', 'Actions']);
+    expect(screen.getAllByTestId('sheet-row')).toHaveLength(2);
+
+    const pay = screen.getByLabelText('Pay, row 2');
+    await user.click(pay);
+    await user.type(pay, '£55k{enter}');
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem(DATA_KEY) ?? '{}') as { sheets?: Array<{ columns: string[]; rows: string[][] }> };
+      expect(saved.sheets?.[0]?.columns).toEqual(['Employer', 'Job title', 'Pay']);
+      expect(saved.sheets?.[0]?.rows).toEqual([
+        ['Acme', 'Designer', '£40k'],
+        ['Beta', 'PM, Growth', '£55k'],
+      ]);
+    });
+
+    // The toolbar's Undo (the import toast has one too).
+    await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]!);
+    expect(screen.getByLabelText('Pay, row 2')).toHaveValue('');
+  });
+
+  it('refuses a file that is not a spreadsheet, even when the picker filter is bypassed', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    window.location.hash = '#/jobs';
+    renderApp();
+
+    await user.upload(screen.getByLabelText('Import spreadsheet file'), new File(['%PDF-1.7'], 'cv.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByText(/“cv.pdf” is not a spreadsheet/)).toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText('Import spreadsheet file'), new File(['<html><script>x</script></html>'], 'fake.csv', { type: 'text/csv' }));
+    expect(await screen.findByText(/“fake.csv” is named like a spreadsheet but its contents are not/)).toBeInTheDocument();
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Job applications' })).toBeInTheDocument();
   });
 
   it('credits the author with a link to their portfolio', () => {

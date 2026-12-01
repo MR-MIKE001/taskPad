@@ -17,6 +17,8 @@ interface JobsViewProps {
   onUpdate: (id: string, patch: Partial<NewJobInput>) => void;
   onDelete: (id: string) => void;
   onExportCSV: () => void;
+  /** Opens the file picker for importing a spreadsheet as its own Employment group. */
+  onImportSheet: () => void;
   /** App-shell controls either side of the title: the mobile menu button, and undo / redo. */
   leading: ReactNode;
   trailing: ReactNode;
@@ -31,7 +33,7 @@ const describeAge = (iso: ISODate, today: ISODate) => {
   return text.replace(/ days overdue$/, ' days ago').replace(/^Due in /, 'in ');
 };
 
-export function JobsView({ jobs, today, searchRef, onAdd, onUpdate, onDelete, onExportCSV, leading, trailing }: JobsViewProps) {
+export function JobsView({ jobs, today, searchRef, onAdd, onUpdate, onDelete, onExportCSV, onImportSheet, leading, trailing }: JobsViewProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('active');
   const [dialog, setDialog] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
@@ -111,6 +113,14 @@ export function JobsView({ jobs, today, searchRef, onAdd, onUpdate, onDelete, on
             className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-200/70 disabled:opacity-40 disabled:hover:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <Icon name="download" className="size-4" /> CSV
+          </button>
+          <button
+            type="button"
+            onClick={onImportSheet}
+            title="Import a .csv or Excel file as its own group under Employment"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Icon name="upload" className="size-4" /> Import spreadsheet
           </button>
           <button
             type="button"

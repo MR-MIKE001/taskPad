@@ -7,7 +7,7 @@ import { createHistory, withHistory } from './history';
 import { DATA_KEY, loadData, parseStored, saveData, type LoadStatus } from './persistence';
 import { reducer, type Action } from './reducer';
 import { createTask, type NewTaskInput } from './tasks';
-import type { AppData, JobApplication, Task, TaskList } from './types';
+import type { AppData, EmploymentSheet, JobApplication, Task, TaskList } from './types';
 import { LIST_COLORS, LIMITS } from './types';
 
 const SAVE_DEBOUNCE_MS = 250;
@@ -32,6 +32,12 @@ export interface StoreApi {
   addJob: (input: NewJobInput) => JobApplication;
   updateJob: (id: string, patch: Partial<NewJobInput>) => void;
   deleteJob: (id: string) => void;
+  addSheets: (sheets: EmploymentSheet[]) => void;
+  renameSheet: (id: string, name: string) => void;
+  setSheetCell: (id: string, row: number, col: number, value: string) => void;
+  addSheetRow: (id: string) => void;
+  deleteSheetRow: (id: string, row: number) => void;
+  deleteSheet: (id: string) => void;
   replaceData: (data: AppData) => void;
   undo: () => void;
   redo: () => void;
@@ -150,6 +156,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       updateJob: (id, patch) => apply({ type: 'job/update', id, patch, now: Date.now(), today: todayISO() }),
       deleteJob: (id) => apply({ type: 'job/delete', id }),
+      addSheets: (sheets) => apply({ type: 'sheet/add', sheets }),
+      renameSheet: (id, name) => apply({ type: 'sheet/rename', id, name, now: Date.now() }),
+      setSheetCell: (id, row, col, value) => apply({ type: 'sheet/setCell', id, row, col, value, now: Date.now() }),
+      addSheetRow: (id) => apply({ type: 'sheet/addRow', id, now: Date.now() }),
+      deleteSheetRow: (id, row) => apply({ type: 'sheet/deleteRow', id, row, now: Date.now() }),
+      deleteSheet: (id) => apply({ type: 'sheet/delete', id }),
       replaceData: (next) => apply({ type: 'data/replace', data: next }),
       undo: () => dispatchHistory({ type: 'history/undo' }),
       redo: () => dispatchHistory({ type: 'history/redo' }),

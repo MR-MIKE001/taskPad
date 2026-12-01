@@ -2,7 +2,7 @@
 
 **A private task manager and job-search tracker that runs entirely in your browser.** No account, no server, no tracking: tasks, lists and job applications are stored in `localStorage` and never leave your device.
 
-![React 19](https://img.shields.io/badge/React-19-61dafb) ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6) ![Vite 8](https://img.shields.io/badge/Vite-8-646cff) ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8) ![Tests: 65 passing](https://img.shields.io/badge/tests-65_passing-22c55e)
+![React 19](https://img.shields.io/badge/React-19-61dafb) ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6) ![Vite 8](https://img.shields.io/badge/Vite-8-646cff) ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8) ![Tests: 88 passing](https://img.shields.io/badge/tests-88_passing-22c55e)
 
 - **Plan your work:** natural-language quick add, smart views, lists, tags, subtasks, recurring tasks and drag-to-reorder.
 - **Run your job search:** follow each application from wishlist to offer, with a status timeline, follow-up reminders and pipeline stats.
@@ -62,6 +62,14 @@ npm run dev          # http://localhost:5173
 - **Follow-up reminders:** when the date arrives, the row shows *Follow up now*, rises to the top, and the sidebar count turns red.
 - **Stats:** applied, interviewing, offers, and **interview rate** (the share of applications that ever reached an interview or offer).
 - **Filters** (Active, All, or one stage), **search**, and a separate **CSV export**.
+
+### Employment spreadsheets
+
+- **Import a spreadsheet** (`.csv`, `.tsv`, `.xlsx`, `.xlsm`, `.xls`, `.ods`) from the Employment section of the sidebar or the Job applications header. Each file (or each sheet of a workbook) becomes its own group under **Employment**.
+- **Kept exactly as imported:** the file's own columns, in its own order. Nothing is added or renamed, even if the sheet has no status or date column.
+- **Edit in place:** change any cell, add or delete rows, rename the group, search rows. Every edit can be undone.
+- **Export back** to CSV or Excel with the same columns.
+- **Safe imports:** the extension must be a spreadsheet one *and* the file's contents must match it, so a renamed PDF, Word document, image or HTML page is refused. Files are capped at 4 MB and 5,000 rows, and no formulas are run.
 
 ### Everywhere
 
@@ -143,7 +151,7 @@ docs/             project guide and user manual (PDF)
 
 ## Testing and quality
 
-65 tests across 8 files run with Vitest and Testing Library in jsdom:
+88 tests across 9 files run with Vitest and Testing Library in jsdom:
 
 - **Unit:** date maths, recurrence, the quick-add parser, selectors, job rules (URL safety, timeline, stats, follow-ups, sanitising, merging, CSV), the reducer and undo history, and persistence (round trips, corrupt data, newer versions).
 - **Integration:** full user flows through the real app, such as adding and editing tasks, undoing deletes, creating lists, and tracking a job from creation through a status change, a follow-up, saving, deletion and undo.

@@ -3,6 +3,7 @@ import { ConfirmDialog, ImportDialog, ListDialog, ShortcutsDialog, applyImport }
 import { AuthorCredit } from './components/AuthorCredit';
 import { Icon } from './components/Icon';
 import { JobsView } from './components/JobsView';
+import { SheetView } from './components/SheetView';
 import { QuickAdd } from './components/QuickAdd';
 import { Sidebar } from './components/Sidebar';
 import { StorageBanner } from './components/StorageBanner';
@@ -17,11 +18,12 @@ import { useToday } from './hooks/useToday';
 import { downloadFile } from './lib/download';
 import { jobsToCSV, toCSV, toJSON } from './lib/exportData';
 import { computeJobStats } from './lib/jobs';
+import { SHEET_ACCEPT, exportSheetCSV, exportSheetXLSX, readSpreadsheetFile } from './lib/sheetFiles';
 import { formatDayHeading } from './lib/dates';
 import { computeCounts, groupByDay, isOpen, visibleTasks } from './lib/selectors';
 import { cx } from './lib/text';
 import { useStore } from './store/StoreContext';
-import { type SortKey, type Task, type TaskList, type View } from './store/types';
+import { type EmploymentSheet, type SortKey, type Task, type TaskList, type View } from './store/types';
 
 const SORT_LABELS: Record<SortKey, string> = {
   manual: 'Manual order',
@@ -31,7 +33,7 @@ const SORT_LABELS: Record<SortKey, string> = {
   title: 'A to Z',
 };
 
-function titleFor(view: View, lists: TaskList[]): string {
+function titleFor(view: View, lists: TaskList[], sheets: EmploymentSheet[]): string {
   switch (view.kind) {
     case 'inbox':
       return 'Inbox';
@@ -49,6 +51,8 @@ function titleFor(view: View, lists: TaskList[]): string {
       return `#${view.tag}`;
     case 'jobs':
       return 'Job applications';
+    case 'sheet':
+      return sheets.find((s) => s.id === view.id)?.name ?? 'Employment';
   }
 }
 
@@ -62,6 +66,7 @@ const EMPTY: Record<View['kind'], { title: string; hint: string }> = {
   tag: { title: 'No tasks with this tag', hint: 'Add #tags when creating a task to collect them here.' },
   // The jobs view renders its own empty states.
   jobs: { title: '', hint: '' },
+  sheet: { title: '', hint: '' },
 };
 
 export default function App() {
@@ -80,13 +85,22 @@ export default function App() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [confirmSheetDelete, setConfirmSheetDelete] = useState<EmploymentSheet | null>(null);
+  const sheetInputRef = useRef<HTMLInputElement>(null);
 
   const addRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // A deleted list or stale link falls back to the inbox instead of showing a dead page.
-  const view: View = rawView.kind === 'list' && !data.lists.some((l) => l.id === rawView.id) ? { kind: 'inbox' } : rawView;
-  const title = titleFor(view, data.lists);
+  // Likewise a deleted Employment sheet falls back to Job applications.
+  const view: View =
+    rawView.kind === 'list' && !data.lists.some((l) => l.id === rawView.id)
+      ? { kind: 'inbox' }
+      : rawView.kind === 'sheet' && !data.sheets.some((s) => s.id === rawView.id)
+        ? { kind: 'jobs' }
+        : rawView;
+  const title = titleFor(view, data.lists, data.sheets);
+  const activeSheet = view.kind === 'sheet' ? (data.sheets.find((s) => s.id === view.id) ?? null) : null;
 
   const counts = useMemo(() => computeCounts(data.tasks, data.lists, today), [data.tasks, data.lists, today]);
   const jobStats = useMemo(() => computeJobStats(data.jobs, today), [data.jobs, today]);
@@ -156,6 +170,24 @@ export default function App() {
   const exportCSV = () => downloadFile(`taskpad-${exportStamp()}.csv`, toCSV(data), 'text/csv');
   const exportJobsCSV = () => downloadFile(`taskpad-jobs-${exportStamp()}.csv`, jobsToCSV(data.jobs), 'text/csv');
 
+  const importSheetFile = async (file: File) => {
+    const result = await readSpreadsheetFile(file);
+    if (!result.ok) {
+      toasts.push(result.error);
+      return;
+    }
+    store.addSheets(result.sheets);
+    const first = result.sheets[0];
+    if (first) navigate({ kind: 'sheet', id: first.id });
+    const groups = result.sheets.length === 1 ? `“${first?.name ?? ''}”` : `${result.sheets.length} groups`;
+    const notes = [result.truncated && 'only the first 5,000 rows were kept', result.skipped.length > 0 && `skipped empty: ${result.skipped.join(', ')}`].filter(Boolean).join('; ');
+    toasts.push(`Imported ${groups} under Employment${notes ? ` (${notes})` : ''}`, { label: 'Undo', run: store.undo });
+  };
+
+  const exportSheetExcel = (sheet: EmploymentSheet) => {
+    exportSheetXLSX(sheet).catch(() => toasts.push('Could not create the Excel file. Try CSV instead.'));
+  };
+
   const defaults = {
     listId: view.kind === 'list' ? view.id : undefined,
     tag: view.kind === 'tag' ? view.tag : undefined,
@@ -206,6 +238,7 @@ export default function App() {
         counts={counts}
         jobs={{ active: jobStats.active, followUpsDue: jobStats.followUpsDue }}
         lists={data.lists}
+        sheets={data.sheets}
         theme={prefs.theme}
         open={sidebarOpen}
         onNavigate={navigate}
@@ -222,12 +255,32 @@ export default function App() {
         onExportJSON={exportJSON}
         onExportCSV={exportCSV}
         onImport={() => setImportOpen(true)}
+        onImportSheet={() => sheetInputRef.current?.click()}
         onShortcuts={() => setShortcutsOpen(true)}
       />
 
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl px-4 pb-24 sm:px-6">
-          {view.kind === 'jobs' ? (
+        {/* Spreadsheets get a wider page so more columns fit. */}
+        <div className={cx('mx-auto px-4 pb-24 sm:px-6', activeSheet ? 'max-w-6xl' : 'max-w-3xl')}>
+          {activeSheet ? (
+            <SheetView
+              key={activeSheet.id}
+              sheet={activeSheet}
+              searchRef={searchRef}
+              onRename={(name) => store.renameSheet(activeSheet.id, name)}
+              onCellChange={(row, col, value) => store.setSheetCell(activeSheet.id, row, col, value)}
+              onAddRow={() => store.addSheetRow(activeSheet.id)}
+              onDeleteRow={(row) => {
+                store.deleteSheetRow(activeSheet.id, row);
+                toasts.push(`Deleted row ${row + 1}`, { label: 'Undo', run: store.undo });
+              }}
+              onDelete={() => setConfirmSheetDelete(activeSheet)}
+              onExportCSV={() => exportSheetCSV(activeSheet)}
+              onExportXLSX={() => exportSheetExcel(activeSheet)}
+              leading={menuButton}
+              trailing={historyButtons}
+            />
+          ) : view.kind === 'jobs' ? (
             <JobsView
               jobs={data.jobs}
               today={today}
@@ -236,6 +289,7 @@ export default function App() {
               onUpdate={store.updateJob}
               onDelete={deleteJob}
               onExportCSV={exportJobsCSV}
+              onImportSheet={() => sheetInputRef.current?.click()}
               leading={menuButton}
               trailing={historyButtons}
             />
@@ -398,6 +452,34 @@ export default function App() {
         onImport={(incoming, mode) => {
           store.replaceData(applyImport(data, incoming, mode));
           toasts.push(mode === 'replace' ? 'Replaced your tasks with the import' : 'Imported and merged', { label: 'Undo', run: store.undo });
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmSheetDelete !== null}
+        title="Delete this group?"
+        message={`“${confirmSheetDelete?.name ?? ''}” and its ${confirmSheetDelete?.rows.length ?? 0} rows will be removed from Taskpad. Your original file is not affected. You can undo this right after.`}
+        confirmLabel="Delete group"
+        onClose={() => setConfirmSheetDelete(null)}
+        onConfirm={() => {
+          if (!confirmSheetDelete) return;
+          store.deleteSheet(confirmSheetDelete.id);
+          navigate({ kind: 'jobs' });
+          toasts.push(`Deleted “${confirmSheetDelete.name}”`, { label: 'Undo', run: store.undo });
+        }}
+      />
+
+      {/* One hidden picker shared by the sidebar and the Job applications header. */}
+      <input
+        ref={sheetInputRef}
+        type="file"
+        accept={SHEET_ACCEPT}
+        aria-label="Import spreadsheet file"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void importSheetFile(file);
         }}
       />
 

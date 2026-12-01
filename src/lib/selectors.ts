@@ -21,6 +21,7 @@ export function matchesView(task: Task, view: View, today: ISODate): boolean {
     case 'tag':
       return task.tags.includes(view.tag);
     case 'jobs':
+    case 'sheet':
       return false;
   }
 }
